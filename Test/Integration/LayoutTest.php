@@ -26,6 +26,14 @@ class LayoutTest extends TestCase
         $this->assertSame('after.body.start', $layout->getParentName(self::BLOCK_NAME));
     }
 
+    public function testBlockIsAddedToAdminLoginLayout(): void
+    {
+        $layout = $this->getLayout(['adminhtml_auth_login'], 'admin-login');
+
+        $this->assertInstanceOf(Template::class, $layout->getBlock(self::BLOCK_NAME));
+        $this->assertSame('after.body.start', $layout->getParentName(self::BLOCK_NAME));
+    }
+
     public function testBlockRendersScript(): void
     {
         $html = $this->renderBlock();
@@ -42,6 +50,12 @@ class LayoutTest extends TestCase
         $this->assertMatchesRegularExpression('/<script[^>]+nonce="[^"]+"/', $this->renderBlock());
     }
 
+    #[ConfigFixture('csp/policies/admin/scripts/inline', '1', 'store', 'default')]
+    public function testScriptHasNoNonceWhenInlineScriptsAreAllowed(): void
+    {
+        $this->assertDoesNotMatchRegularExpression('/<script[^>]+nonce=/', $this->renderBlock());
+    }
+
     private function renderBlock(): string
     {
         $block = $this->getLayout()->getBlock(self::BLOCK_NAME);
@@ -50,13 +64,19 @@ class LayoutTest extends TestCase
         return $block->toHtml();
     }
 
-    private function getLayout(): LayoutInterface
+    /**
+     * @param string[] $handles
+     */
+    private function getLayout(array $handles = [], string $pageLayout = 'admin-1column'): LayoutInterface
     {
         $pageFactory = Bootstrap::getObjectManager()->get(PageFactory::class);
         $this->assertInstanceOf(PageFactory::class, $pageFactory);
         $page = $pageFactory->create();
         $page->addDefaultHandle();
-        $page->getConfig()->setPageLayout('admin-1column');
+        foreach ($handles as $handle) {
+            $page->addHandle($handle);
+        }
+        $page->getConfig()->setPageLayout($pageLayout);
 
         return $page->getLayout();
     }
